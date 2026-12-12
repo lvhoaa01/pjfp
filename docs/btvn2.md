@@ -1,0 +1,15 @@
+# BTVN2
+
+- **Họ và tên/AccountFPT:** Lê Văn Hoà / HoaLV13
+- **Tool AI sử dụng:** Antigravity (Agy)
+- **Đối tượng học:** Module Theo dõi Hành trình Xe tải (動態管理 - Dotai Kanri) & Đặt lịch Bến kho (バース予約 - Berth Reservation) cho Website Logistics B2B theo chuẩn Nhật Bản (tham chiếu [Hacobu MOVO Berth](https://hacobu.jp/movo-berth) / [MOVO Fleet](https://hacobu.jp/movo-fleet) — triển khai PHP / Java).
+- **Nguyên tắc phân loại an toàn thông tin:** Tuyệt đối không đưa bí mật xác thực, dữ liệu cá nhân tài xế/khách hàng, dữ liệu vận hành thật hay tài liệu NDA vào công cụ AI; mọi trường hợp chưa rõ chính sách công cụ đều hỏi Mentor/PM trước.
+
+| Được đưa cho AI (ĐƯỢC PHÉP) | Không được đưa cho AI (CẤM) | Hỏi mentor trước (CHƯA CHẮC) |
+| :--- | :--- | :--- |
+| 1. Dữ liệu giả lập tự tạo phục vụ học tập & test (Kho giả Warehouse_A, Cửa B1–B4, Biển số giả 51C-000.00, Tài xế giả Driver_01, lịch hẹn mẫu). | 1. API key dịch vụ bản đồ (Google Maps / Mapbox), khóa SMS/LINE Webhook, JWT secret hoặc OAuth client secret. | 1. Log lỗi hệ thống từ dự án văn phòng đã che/ẩn danh biển số xe, tên chủ hàng và số điện thoại tài xế (cần xác nhận không sót PII). |
+| 2. Kiến thức công khai & văn bản mở (quy định MLIT/MHLW về Luật 2024, giới hạn 960h, công thức tính thời gian chờ 荷待ち / bốc dỡ 荷役). | 2. File cấu hình `.env`, `application-prod.yml`, chuỗi kết nối database, mật khẩu DB hoặc SSH private key của server. | 2. Database schema (ERD) hoặc cấu trúc bảng dữ liệu của hệ thống TMS/WMS nội bộ thuộc dự án thật tại công ty. |
+| 3. Sơ đồ trạng thái (State Machine), ERD, Sequence Diagram do bản thân tự thiết kế cho dự án cá nhân 12 tuần. | 3. Dữ liệu GPS thời gian thực, lịch sử lộ trình chạy xe thật và thông tin cá nhân (tên thật, SĐT, GPLX/CCCD) của tài xế. | 3. Tài liệu thiết kế chi tiết (Basic Design / Detail Design) hoặc tài liệu đặc tả API đối tác Nhật (như API có NDA) muốn tham khảo cách tích hợp. |
+| 4. Đoạn code mẫu độc lập (PHP Laravel / Java Spring Boot) tự viết để học xử lý khóa slot bến kho (Optimistic/Pessimistic Lock) không chứa code dự án thật. | 4. Log production có chứa tên công ty khách hàng B2B, địa chỉ kho thật, mã vận đơn thật hoặc danh mục/giá trị hàng hóa thực tế. | 4. Đoạn mã nguồn của dự án công ty khi muốn nhờ AI giải thích hoặc refactor (phải xác nhận công cụ AI và dự án có được phép hay không). |
+| 5. Pseudocode và bộ unit test tự tạo để kiểm thử thuật toán tính ETA, cảnh báo trễ slot bến kho hoặc tính tổng thời gian chờ theo chuyến. | 5. Mã nguồn, tài liệu nghiệp vụ hoặc quy trình nội bộ của khách hàng Nhật khi chưa có phê duyệt chính thức bằng văn bản. | 5. Ảnh chụp màn hình giao diện vận hành (Bảng lịch bến kho / Control Tower) của dự án công ty dù đã che mờ một phần thông tin. |
+| 6. Câu hỏi kỹ thuật chung: viết regex validate định dạng giả định, tối ưu câu query SQL tổng hợp KPI trên bảng dữ liệu giả. | 6. Token đăng nhập (Bearer Token / Session Cookie) lấy từ môi trường staging hoặc production để dán vào AI nhờ debug lỗi 401/403. | 6. File mẫu Excel/CSV báo cáo thời gian chờ (荷待ち) của khách hàng khi muốn xây bộ export/import (hỏi xem có được tự tạo file cấu trúc rút gọn giả lập không). |
