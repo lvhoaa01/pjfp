@@ -9,7 +9,7 @@
 * **Dự án:** BerthTrack B2B — Website Logistics B2B tích hợp **Theo dõi Hành trình Xe tải (`動態管理`)** & **Đặt lịch Bến kho (`バース予約`)**.
 * **Ngăn xếp công nghệ đã chốt:**
   * **Backend:** Java (Spring Boot) — kiến trúc **Modular Monolith**.
-  * **Frontend:** SPA tách riêng (**React hoặc Vue**, TypeScript), giao tiếp Backend qua REST API chuẩn OpenAPI.
+  * **Frontend:** SPA tách riêng (**React**, TypeScript), giao tiếp Backend qua REST API chuẩn OpenAPI.
 * **Nguồn chân lý duy nhất (Single Source of Truth):** Thư mục `docs/` (bắt đầu từ `docs/01-problem-statement.md`).
 * **Phân định trách nhiệm:**
   * **AI Agent** là cộng sự kỹ thuật hỗ trợ phân tích, thiết kế, viết code, viết test và rà soát rủi ro.
@@ -88,7 +88,7 @@ Tuân thủ nghiêm ngặt chính sách bảo mật doanh nghiệp & môi trư�
 * **Concurrency Control:** Mọi thao tác đặt/dời slot bến kho phải có cơ chế khóa giao dịch (*Pessimistic/Optimistic Lock* + Unique/Capacity Constraint ở DB) để chống đặt trùng (double-booking).
 * **State Transition Guard:** Chuyển đổi trạng thái chuyến hàng và phiên bến kho phải kiểm tra theo bảng State Machine đã duyệt; từ chối mọi chuyển đổi không hợp lệ bằng lỗi rõ ràng (`409 Conflict`).
 
-### 5.3. Kiến trúc Frontend (React / Vue — SPA)
+### 5.3. Kiến trúc Frontend (React + TypeScript — SPA)
 * Giao tiếp Backend hoàn toàn qua lớp API Client theo đúng OpenAPI Spec trong `docs/`.
 * Tách rõ UI Component (hiển thị) với State/API Logic; bắt buộc xử lý đủ 4 trạng thái giao diện: **Loading · Empty · Success · Error** (kèm fallback khi bản đồ không có dữ liệu GPS).
 

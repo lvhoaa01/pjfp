@@ -10,7 +10,7 @@
 | **Đối tượng học (12 tuần)** | Module **Theo dõi Hành trình Xe tải (`動態管理` — Dotai Kanri)** & **Đặt lịch Bến kho (`バース予約` — Berth Reservation)** |
 | **Tham chiếu nghiệp vụ** | Luật Cải thiện Lưu thông Hàng hóa sửa đổi (改正物流効率化法 — MLIT), Cáo thị chuẩn cải thiện (改善基準告示 — MHLW), mô hình giải pháp Hacobu MOVO (MOVO Berth & MOVO Fleet) |
 | **Quy mô & Thời gian** | 1 thành viên (Solo Developer) — 12 tuần |
-| **Công nghệ cốt lõi** | **Backend:** Java (Spring Boot — Modular Monolith) · **Frontend:** Tách riêng SPA (React / Vue) · **API:** REST API (OpenAPI) |
+| **Công nghệ cốt lõi** | **Backend:** Java (Spring Boot — Modular Monolith) · **Frontend:** Tách riêng SPA (React + TypeScript) · **API:** REST API (OpenAPI) |
 | **Trạng thái tài liệu** | **Approved (v1.0)** — Đã chốt phạm vi |
 
 ---
@@ -55,7 +55,7 @@ Trong vận tải hàng hóa B2B — đặc biệt tại thị trường Nhật 
 
 ### 5.1. In-Scope (Thuộc phạm vi triển khai trong 12 tuần)
 
-* **Kiến trúc tổng thể:** Backend **Java (Spring Boot)** theo mô hình **Modular Monolith** (tách rõ module: `journey`, `berth`, `exception/alert`, `reporting`, `auth/common`) + Frontend tách riêng **React hoặc Vue** giao tiếp qua REST API chuẩn OpenAPI.
+* **Kiến trúc tổng thể:** Backend **Java (Spring Boot)** theo mô hình **Modular Monolith** (tách rõ 5 module: `shared` (gồm `auth`), `journey`, `berth`, `exception`, `reporting`) + Frontend tách riêng **React (TypeScript)** giao tiếp qua REST API chuẩn OpenAPI.
 * **Lõi Hành trình (`Journey / Dotai Kanri`):**
   * Mô hình `Shipment ➔ Legs ➔ Milestones/Events` (hỗ trợ 1 chặng ở MVP và đa chặng ở Phase scale-up).
   * Trang theo dõi trực quan: Timeline theo mốc + Bản đồ lộ trình (có fallback khi thiếu GPS) + Link chia sẻ Public.

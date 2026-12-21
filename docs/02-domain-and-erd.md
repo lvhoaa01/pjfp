@@ -6,7 +6,7 @@
 | Thuộc tính | Thông tin |
 | :--- | :--- |
 | **Dự án** | **BerthTrack B2B** — Quản lý Hành trình Xe tải (`動態管理`) & Đặt lịch Bến kho (`バース予約`) |
-| **Kiến trúc mục tiêu** | Backend **Java (Spring Boot) — Modular Monolith** · Database **PostgreSQL** · Frontend **SPA (React / Vue)** |
+| **Kiến trúc mục tiêu** | Backend **Java (Spring Boot) — Modular Monolith** · Database **PostgreSQL** · Frontend **SPA (React + TypeScript)** |
 | **Quy mô** | 1 Solo Developer — 12 tuần (MVP 1 chặng → Scale-up đa chặng) |
 | **Số lượng bảng** | **15 bảng** (4 module ghi + 1 module đọc `reporting`) |
 | **Tài liệu liên quan** | [01-problem-statement.md](file:///home/lvhoaa01/Projects/pjfp/docs/01-problem-statement.md) · [03-state-machine-and-rules.md](file:///home/lvhoaa01/Projects/pjfp/docs/03-state-machine-and-rules.md) · [btvn1.md](file:///home/lvhoaa01/Projects/pjfp/docs/btvn1.md) |
@@ -20,9 +20,9 @@ Hệ thống được triển khai theo mô hình **Modular Monolith** trên m�
 
 | Module (`package`) | Vai trò nghiệp vụ | Các bảng sở hữu (Table Ownership — 15 bảng) | Ghi chú phạm vi |
 | :--- | :--- | :--- | :--- |
-| **`shared`** *(gồm `auth`)* | Quản lý tổ chức B2B, người dùng, xác thực JWT, phân quyền RBAC, xử lý lỗi chuẩn hóa, tiện ích múi giờ UTC. | `organizations`, `users` *(2 bảng)* | Khách tra cứu công khai (*Guest*) không có bản ghi `users`, dùng `public_tracking_token`. |
+| **`shared`** *(gồm `auth` & danh mục lõi)* | Quản lý tổ chức B2B, người dùng, danh mục kho bãi gốc, xác thực JWT, phân quyền RBAC, xử lý lỗi chuẩn hóa, tiện ích múi giờ UTC. | `organizations`, `users`, `warehouses` *(3 bảng)* | Khách tra cứu công khai (*Guest*) không có bản ghi `users`, dùng `public_tracking_token`. `warehouses` nằm ở `shared` vì cả `journey` và `berth` đều tham chiếu. |
 | **`journey`** *(`動態管理`)* | Lõi hành trình mở rộng `Shipment ➔ Legs ➔ Milestones`, tiếp nhận tọa độ GPS Simulator / Driver, trạng thái GPS/ETA trực tiếp (`leg_live_tracking`), lưu chứng từ `ePOD`. | `shipments`, `shipment_legs`, `leg_live_tracking`, `journey_milestones`, `gps_telemetry_logs`, `epod_attachments` *(6 bảng)* | Hỗ trợ 1 chặng ở MVP (Phase 2) và N chặng ở Scale-up (Phase 3) mà không đổi schema. Tách `leg_live_tracking` để GPS tick không gây xung đột `@Version`. |
-| **`berth`** *(`バース予約`)* | Quản lý danh mục kho, cửa bến, khung giờ & sức chứa, đặt/dời/hủy slot chống đặt trùng, vòng đời 6 mốc tại bến kho (`DockSession`). | `warehouses`, `berths`, `berth_time_slots`, `berth_reservations`, `dock_sessions` *(5 bảng)* | Tách bạch 6 mốc thời gian để đo riêng `荷待ち時間` và `荷役時間`. Không quản lý tồn kho SKU (WMS). |
+| **`berth`** *(`バース予約`)* | Quản lý cửa bến, khung giờ & sức chứa, đặt/dời/hủy slot chống đặt trùng, vòng đời 6 mốc tại bến kho (`DockSession`). | `berths`, `berth_time_slots`, `berth_reservations`, `dock_sessions` *(4 bảng)* | Tách bạch 6 mốc thời gian để đo riêng `荷待ち時間` và `荷役時間`. Không quản lý tồn kho SKU (WMS). |
 | **`exception`** | Ghi nhận ngoại lệ vận hành (trễ ETA, No-show, đổi cửa, vượt ngưỡng 60p/120p) và nhật ký thông báo giả lập. | `logistics_exceptions`, `notification_logs` *(2 bảng)* | Thay thế SMS/LINE trả phí bằng `IN_APP`, `MOCK_EMAIL`, `MOCK_WEBHOOK`. Ghi log & gửi thông báo chạy sau khi commit (`AFTER_COMMIT`). |
 | **`reporting`** | Cung cấp Dashboard điều phối, thống kê tỷ lệ đúng hẹn, KPI `荷待ち`/`荷役` và xuất CSV báo cáo tuân thủ. | *(Read-only Query / Projection từ `dock_sessions`, `berth_reservations`, `shipments`, `shipment_legs`)* | Không tạo bảng giao dịch riêng ở MVP để tránh trùng lặp dữ liệu; truy vấn trực tiếp qua index chuyên biệt. |
 
@@ -338,7 +338,7 @@ erDiagram
 > * Mọi cột kiểu `ENUM` được lưu dạng `VARCHAR` có `CHECK` constraint ở DB (map `@Enumerated(EnumType.STRING)` trong JPA) để dễ mở rộng migration mà không bị khóa kiểu enum cứng của PostgreSQL.
 > * 100% ví dụ minh họa bên dưới là dữ liệu giả lập (mock data), tuân thủ chính sách an toàn thông tin trong [AGENTS.md](file:///home/lvhoaa01/Projects/pjfp/AGENTS.md).
 
-### 3.1. Module `shared` (Tổ chức & Người dùng)
+### 3.1. Module `shared` (Tổ chức, Người dùng & Danh mục Kho bãi)
 
 #### 1) `organizations` — Tổ chức B2B
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
@@ -363,6 +363,24 @@ erDiagram
 | `is_active` | `BOOLEAN` | `NOT NULL, DEFAULT true` | Trạng thái tài khoản |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm tạo / cập nhật (UTC) |
 
+#### 3) `warehouses` — Danh mục Kho bãi (Master Data dùng chung)
+| Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `UUID` | `PK` | Định danh kho |
+| `organization_id` | `UUID` | `FK → organizations(id), NOT NULL` | Đơn vị vận hành kho |
+| `code` | `VARCHAR(32)` | `UNIQUE, NOT NULL` | Mã kho (VD: `WH-MOCK-01`) |
+| `name` | `VARCHAR(150)` | `NOT NULL` | Tên kho (VD: `Kho Trung tâm Yokohama Mock`) |
+| `address` | `VARCHAR(255)` | `NOT NULL` | Địa chỉ giả lập |
+| `latitude` / `longitude` | `NUMERIC(9,6)` | `NOT NULL` | Tọa độ kho (dùng để vẽ bản đồ & tính khoảng cách ETA) |
+| `timezone` | `VARCHAR(64)` | `NOT NULL, DEFAULT 'Asia/Tokyo'` | Múi giờ vận hành của kho (tính `slot_date` và hiển thị bảng lịch) |
+| `booking_cutoff_minutes` | `INTEGER` | `NOT NULL, DEFAULT 60, CHECK >= 0` | Hạn chót đặt/hủy slot trước `slot.start_at` (phút) |
+| `noshow_grace_minutes` | `INTEGER` | `NOT NULL, DEFAULT 30, CHECK >= 0` | Thời gian ân hạn sau `slot.start_at` trước khi đánh dấu `NO_SHOW` |
+| `eta_delay_threshold_minutes` | `INTEGER` | `NOT NULL, DEFAULT 15, CHECK >= 0` | Ngưỡng chênh lệch ETA vượt `slot.start_at` để phát cảnh báo trễ |
+| `is_active` | `BOOLEAN` | `NOT NULL, DEFAULT true` | Trạng thái hoạt động |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm tạo / cập nhật (UTC) |
+
+*Ràng buộc nghiệp vụ tầng Service (L3):* Giá trị `noshow_grace_minutes` bắt buộc nhỏ hơn độ dài khung giờ slot (`noshow_grace_minutes < (end_at - start_at)` tính bằng phút) để có ý nghĩa giải phóng slot trong khung giờ đó. Vì PostgreSQL **không hỗ trợ `CHECK` constraint tham chiếu chéo bảng** giữa `warehouses` và `berth_time_slots`, quy tắc này được kiểm tra bắt buộc ở tầng **Service** (qua SPI `WarehouseSettingsValidator` do `berth` triển khai) khi tạo/cập nhật `berth_time_slots` hoặc thay đổi `warehouses.noshow_grace_minutes` (trả HTTP `422 TIMESTAMP_ORDER_INVALID` nếu vi phạm).
+
 ---
 
 ### 3.2. Module `journey` (Lõi Hành trình — `動態管理`)
@@ -371,7 +389,7 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 * **Giai đoạn MVP (Phase 2):** Mỗi `Shipment` có đúng 1 `ShipmentLeg` (`sequence_no = 1`, Kho đi → Kho đích).
 * **Giai đoạn Scale-up (Phase 3):** Mở rộng tự nhiên sang N chặng (`sequence_no = 1, 2, ...`, VD: Kho đi → Kho trung chuyển → Kho đích) mà **không cần sửa đổi schema**.
 
-#### 3) `shipments` — Chuyến hàng B2B (`1運行`)
+#### 4) `shipments` — Chuyến hàng B2B (`1運行`)
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK` | Định danh chuyến hàng |
@@ -393,7 +411,7 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 | `created_by` | `UUID` | `FK → users(id), NOT NULL` | Người tạo chuyến |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm tạo / cập nhật (UTC) |
 
-#### 4) `shipment_legs` — Chặng vận chuyển
+#### 5) `shipment_legs` — Chặng vận chuyển
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK` | Định danh chặng |
@@ -413,9 +431,9 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 | `version` | `BIGINT` | `NOT NULL, DEFAULT 0` | Optimistic Lock (`@Version`) — **KHÔNG** bị tăng bởi GPS tick |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm tạo / cập nhật (UTC) |
 
-> **Thiết kế tách rời GPS/ETA (v1.1):** Cột `current_eta_at` đã được tách khỏi `shipment_legs` sang bảng `leg_live_tracking` (bảng số 5 bên dưới) để các bản tin GPS gửi định kỳ không làm tăng `shipment_legs.version` và không gây xung đột `OptimisticLockException` với thao tác điều phối/bến kho.
+> **Thiết kế tách rời GPS/ETA (v1.1):** Cột `current_eta_at` đã được tách khỏi `shipment_legs` sang bảng `leg_live_tracking` (bảng số 6 bên dưới) để các bản tin GPS gửi định kỳ không làm tăng `shipment_legs.version` và không gây xung đột `OptimisticLockException` với thao tác điều phối/bến kho.
 
-#### 5) `leg_live_tracking` — Vị trí & ETA trực tiếp của Chặng (Tách riêng để chống xung đột `@Version`)
+#### 6) `leg_live_tracking` — Vị trí & ETA trực tiếp của Chặng (Tách riêng để chống xung đột `@Version`)
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `leg_id` | `UUID` | `PK, FK → shipment_legs(id)` | Quan hệ 1:1 với chặng đang chạy |
@@ -427,7 +445,7 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 
 *Lưu ý kỹ thuật:* Bảng `leg_live_tracking` **KHÔNG dùng `@Version`**. Khi nhận GPS tick mới, Service chỉ cập nhật nếu `incoming.recorded_at >= existing.last_recorded_at` (chống gói tin đến trễ ghi đè ngược thời gian).
 
-#### 6) `journey_milestones` — Nhật ký mốc hành trình (Append-Only Audit Trail)
+#### 7) `journey_milestones` — Nhật ký mốc hành trình (Append-Only Audit Trail)
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK` | Định danh sự kiện |
@@ -441,7 +459,7 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 | `actor_user_id` | `UUID` | `FK → users(id), NULL` | Người thao tác (`NULL` nếu do hệ thống tự động sinh) |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm ghi bản ghi (UTC, bất biến — không `UPDATE`) |
 
-#### 7) `gps_telemetry_logs` — Lịch sử tọa độ GPS Simulator / Driver
+#### 8) `gps_telemetry_logs` — Lịch sử tọa độ GPS Simulator / Driver
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK` | Định danh điểm tọa độ |
@@ -458,7 +476,7 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 
 *Tần suất vận hành MVP:* GPS Simulator gửi định kỳ **10–30 giây/tick** nhằm cân bằng giữa trải nghiệm bản đồ trực quan và dung lượng lưu trữ PostgreSQL trên môi trường dự án cá nhân.
 
-#### 8) `epod_attachments` — Chứng từ & Ảnh ePOD
+#### 9) `epod_attachments` — Chứng từ & Ảnh ePOD
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK` | Định danh tệp ePOD |
@@ -479,24 +497,6 @@ Thiết kế theo lõi mở rộng **`Shipment ➔ ShipmentLeg (1..N) ➔ Journe
 ---
 
 ### 3.3. Module `berth` (Đặt lịch Bến kho — `バース予約` & Vòng đời tại kho)
-
-#### 9) `warehouses` — Danh mục Kho bãi
-| Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
-| :--- | :--- | :--- | :--- |
-| `id` | `UUID` | `PK` | Định danh kho |
-| `organization_id` | `UUID` | `FK → organizations(id), NOT NULL` | Đơn vị vận hành kho |
-| `code` | `VARCHAR(32)` | `UNIQUE, NOT NULL` | Mã kho (VD: `WH-MOCK-01`) |
-| `name` | `VARCHAR(150)` | `NOT NULL` | Tên kho (VD: `Kho Trung tâm Yokohama Mock`) |
-| `address` | `VARCHAR(255)` | `NOT NULL` | Địa chỉ giả lập |
-| `latitude` / `longitude` | `NUMERIC(9,6)` | `NOT NULL` | Tọa độ kho (dùng để vẽ bản đồ & tính khoảng cách ETA) |
-| `timezone` | `VARCHAR(64)` | `NOT NULL, DEFAULT 'Asia/Tokyo'` | Múi giờ vận hành của kho (tính `slot_date` và hiển thị bảng lịch) |
-| `booking_cutoff_minutes` | `INTEGER` | `NOT NULL, DEFAULT 60, CHECK >= 0` | Hạn chót đặt/hủy slot trước `slot.start_at` (phút) |
-| `noshow_grace_minutes` | `INTEGER` | `NOT NULL, DEFAULT 30, CHECK >= 0` | Thời gian ân hạn sau `slot.start_at` trước khi đánh dấu `NO_SHOW` |
-| `eta_delay_threshold_minutes` | `INTEGER` | `NOT NULL, DEFAULT 15, CHECK >= 0` | Ngưỡng chênh lệch ETA vượt `slot.start_at` để phát cảnh báo trễ |
-| `is_active` | `BOOLEAN` | `NOT NULL, DEFAULT true` | Trạng thái hoạt động |
-| `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | Thời điểm tạo / cập nhật (UTC) |
-
-*Ràng buộc nghiệp vụ tầng Service (L3):* Giá trị `noshow_grace_minutes` bắt buộc nhỏ hơn độ dài khung giờ slot (`noshow_grace_minutes < (end_at - start_at)` tính bằng phút) để có ý nghĩa giải phóng slot trong khung giờ đó. Vì PostgreSQL **không hỗ trợ `CHECK` constraint tham chiếu chéo bảng** giữa `warehouses` và `berth_time_slots`, quy tắc này được kiểm tra bắt buộc ở tầng **Service** khi tạo/cập nhật `berth_time_slots` hoặc thay đổi `warehouses.noshow_grace_minutes` (trả HTTP `422 Unprocessable Entity` nếu vi phạm).
 
 #### 10) `berths` — Cửa bến kho (`バース`)
 | Cột | Kiểu dữ liệu | Ràng buộc | Mô tả |

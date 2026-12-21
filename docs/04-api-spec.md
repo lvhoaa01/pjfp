@@ -1,7 +1,7 @@
 # 04 — REST API Specification: BerthTrack B2B
 
 > **Tài liệu Đặc tả Giao diện Bên ngoài (External Interface Design / `外部インターフェース設計`)** cho dự án **BerthTrack B2B**.  
-> Đây là hợp đồng giao tiếp duy nhất giữa **Backend Java (Spring Boot — Modular Monolith)** và **Frontend SPA (React / Vue, TypeScript)**.  
+> Đây là hợp đồng giao tiếp duy nhất giữa **Backend Java (Spring Boot — Modular Monolith)** và **Frontend SPA (React + TypeScript)**.  
 > Đồng bộ 100% thực thể, cột, enum, quy tắc khóa và mã lỗi với [02-domain-and-erd.md](file:///home/lvhoaa01/Projects/pjfp/docs/02-domain-and-erd.md) *(Reviewed v1.1 — 15 bảng)* và [03-state-machine-and-rules.md](file:///home/lvhoaa01/Projects/pjfp/docs/03-state-machine-and-rules.md) *(Reviewed v1.1 — `L1`–`L6`, `T1`–`T5`)*.
 
 | Thuộc tính | Thông tin |
@@ -96,7 +96,7 @@ Mọi endpoint danh sách hỗ trợ query params `?page=0&size=20&sort=createdA
 
 > **Phân kỳ triển khai (12 tuần):** Nhãn **`P2`** làm ở Phase 2 (Tuần 3–6, MVP 1 chặng end-to-end); nhãn **`P3`** làm ở Phase 3 (Tuần 7–9, đa chặng & ngoại lệ); nhãn **`P4`** làm ở Phase 4 (Tuần 10–12, Control Tower & Reporting).
 
-### 2.1. Module `shared` — Xác thực & Danh mục Kho/Bến
+### 2.1. Module `shared` — Xác thực & Danh mục Tổ chức / Kho bãi
 
 | Method | Path | Quyền truy cập | Phase | Mô tả & Quy tắc chính |
 | :--- | :--- | :--- | :---: | :--- |
@@ -105,8 +105,7 @@ Mọi endpoint danh sách hỗ trợ query params `?page=0&size=20&sort=createdA
 | `GET` | `/api/v1/organizations` | `SHIPPER_DISPATCHER`, `CARRIER_DISPATCHER`, `WAREHOUSE_OPERATOR`, `ADMIN` | `P2` | Danh sách tổ chức B2B đang hoạt động (`isActive=true`) dạng DTO tối giản (`id`, `code`, `name`, `orgType`) phục vụ dropdown chọn đối tác (`shipperOrgId` / `carrierOrgId`) khi tạo chuyến `POST /api/v1/shipments`. Hỗ trợ lọc `orgType` (`SHIPPER`, `CARRIER`, `WAREHOUSE_OPERATOR`). |
 | `GET` | `/api/v1/users` | `CARRIER_DISPATCHER`, `ADMIN` | `P2` | Danh sách người dùng tối giản (`id`, `fullName`, `role`, `organizationId`, `isActive` — tuyệt đối **không** trả `passwordHash`) để nạp dropdown chọn tài xế cho `POST /api/v1/legs/{legId}/dispatch`. Hỗ trợ lọc `role` (VD: `role=DRIVER`), `isActive=true`; tự động cô lập theo `user.organizationId` của người gọi (riêng `ADMIN` được lọc theo `organizationId` tùy chọn). |
 | `GET` | `/api/v1/warehouses` | Authenticated | `P2` | Danh sách kho đang hoạt động (`isActive=true`) kèm tọa độ & ngưỡng cấu hình (`bookingCutoffMinutes`, `noshowGraceMinutes`, `etaDelayThresholdMinutes`). *(Dữ liệu seed Flyway ở P2.)* |
-| `GET` | `/api/v1/warehouses/{warehouseId}/berths` | Authenticated | `P2` | Danh sách cửa bến của kho (`berthType`, `maxVehicleType`, `maxWeightKg`, `isActive`). |
-| `PATCH` | `/api/v1/warehouses/{warehouseId}/settings` | `WAREHOUSE_OPERATOR`, `ADMIN` | `P3` | Cập nhật ngưỡng `bookingCutoffMinutes`, `noshowGraceMinutes`, `etaDelayThresholdMinutes`. Kiểm tra `noshowGraceMinutes < min(activeSlotDuration)` → `422 TIMESTAMP_ORDER_INVALID` nếu vi phạm (`L3`). |
+| `PATCH` | `/api/v1/warehouses/{warehouseId}/settings` | `WAREHOUSE_OPERATOR`, `ADMIN` | `P3` | Cập nhật ngưỡng `bookingCutoffMinutes`, `noshowGraceMinutes`, `etaDelayThresholdMinutes`. Kiểm tra `noshowGraceMinutes < min(activeSlotDuration)` qua SPI `WarehouseSettingsValidator` (triển khai ở `berth`) → `422 TIMESTAMP_ORDER_INVALID` nếu vi phạm (`L3`). |
 
 ### 2.2. Module `journey` (`動態管理`) — Chuyến hàng, Chặng, GPS, ePOD & Public Tracking
 
@@ -131,13 +130,14 @@ Mọi endpoint danh sách hỗ trợ query params `?page=0&size=20&sort=createdA
 | `GET` | `/api/v1/epods/{epodId}/download` | Authenticated (có quyền với chuyến) | `P2` | Tải tệp ePOD dạng stream nhị phân sau khi kiểm tra **JWT + `organizationId`** (`T5`). |
 | `GET` | `/api/v1/public/tracking/{publicTrackingToken}` | `PUBLIC` (`Guest`) | `P2` | **Trang theo dõi công khai (Read-Only, `BR-04`).** Chỉ nhận `publicTrackingToken` (truyền UUID `shipments.id` trả `404`). Trả dữ liệu whitelist: `trackingCode`, `status`, chặng + `liveTracking`, mốc `isPublicVisible=true`, `epodUploaded` (boolean), mask `vehiclePlate`. Tuyệt đối không lộ PII, `storage_key`, `logistics_exceptions` nội bộ. |
 
-### 2.3. Module `berth` (`バース予約`) — Khung giờ, Đặt lịch & Vòng đời 6 mốc `DockSession`
+### 2.3. Module `berth` (`バース予約`) — Cửa bến, Khung giờ, Đặt lịch & Vòng đời 6 mốc `DockSession`
 
 > **Chính sách Toàn vẹn Mốc thời gian MLIT (Timestamp Integrity — áp dụng cho cả 6 endpoint `DockSession`):**  
 > Trong vận hành chuẩn (`prod`), server **bắt buộc ghi nhận các mốc `arrived_at` .. `departed_at` bằng `Instant.now()` (UTC)** và **KHÔNG** cho phép `DRIVER` hay `WAREHOUSE_OPERATOR` truyền trường `occurredAt` tùy chỉnh (nhằm chống giả mạo chỉ số `荷待ち時間`/`荷役時間` theo MLIT; nếu role thường cố gửi `occurredAt` trong môi trường chuẩn sẽ bị từ chối `403 ACCESS_DENIED`). Tham số `occurredAt` tùy chọn **chỉ được bật cho vai trò `ADMIN` và/hoặc profile `dev`/`test`** phục vụ simulator và kiểm thử tự động, đồng thời vẫn luôn kiểm tra bất biến đơn điệu 6 mốc (`422 TIMESTAMP_ORDER_INVALID`).
 
 | Method | Path | Quyền truy cập | Phase | Mô tả & Quy tắc chính |
 | :--- | :--- | :--- | :---: | :--- |
+| `GET` | `/api/v1/warehouses/{warehouseId}/berths` | Authenticated | `P2` | Danh sách cửa bến của kho (`berthType`, `maxVehicleType`, `maxWeightKg`, `isActive`). |
 | `GET` | `/api/v1/warehouses/{warehouseId}/time-slots` | Authenticated | `P2` | Xem bảng lịch khung giờ theo `slotDate` (bắt buộc), lọc tùy chọn theo `berthId`, `berthType`, `status`. Trả `capacity`, `reservedCount`, `availableCount`, `status`, `version`. |
 | `POST` | `/api/v1/warehouses/{warehouseId}/time-slots` | `WAREHOUSE_OPERATOR`, `ADMIN` | `P2` | Tạo khung giờ mới (hỗ trợ tạo đơn hoặc theo lô ngày). Kiểm tra `endAt > startAt`, `noshowGraceMinutes < duration` (`422` — `L3`), không trùng `(berthId, startAt, endAt)` (`409`). |
 | `PATCH` | `/api/v1/time-slots/{slotId}` | `WAREHOUSE_OPERATOR`, `ADMIN` | `P3` | Cập nhật `capacity` (phải `>= reservedCount`, vi phạm trả `422 PREREQUISITE_NOT_MET`) hoặc đóng/mở slot (`CLOSED`/`OPEN`), yêu cầu `version` + khóa `PESSIMISTIC_WRITE`. **Quy tắc chuyển trạng thái slot:** cấm mở lại `CLOSED → OPEN` nếu `now_utc >= end_at` (`422 PREREQUISITE_NOT_MET`) hoặc `reserved_count >= capacity` (`409 SLOT_CAPACITY_EXCEEDED`); chuyển `OPEN`/`FULL → CLOSED` giữ nguyên các phiếu `BOOKED` hiện có và chỉ chặn đặt mới. |
@@ -444,7 +444,7 @@ sequenceDiagram
 
 ---
 
-## 5. Quy ước Tích hợp cho Frontend SPA (React / Vue)
+## 5. Quy ước Tích hợp cho Frontend SPA (React + TypeScript)
 
 Tuân thủ [AGENTS.md](file:///home/lvhoaa01/Projects/pjfp/AGENTS.md) Mục 5.3:
 1. **Lớp API Client tách biệt:** Định nghĩa typed client (TypeScript interfaces khớp JSON DTO ở Mục 3) cho 5 nhóm (`authApi`, `journeyApi`, `berthApi`, `exceptionApi`, `reportingApi`).
